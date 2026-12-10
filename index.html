@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Estoque de Filamentos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d2330">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Filamentos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#6b7385; --line:#e4e7ec;
+    --accent:#2f6fe4; --accent-soft:#e8f0fd; --danger:#d64545; --warn:#e0912b; --ok:#2e9e6a;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:8px 14px;transition:.15s}
+  button:hover{border-color:#c5cbd6}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.primary:hover{filter:brightness(1.07)}
+  button.ghost{border-color:transparent;background:transparent;color:var(--muted);padding:6px 9px}
+  button.ghost:hover{background:#eef0f4;color:var(--ink)}
+  button.danger{color:var(--danger)}
+  input,select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+  input:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+
+  header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .wrap{max-width:1150px;margin:0 auto;padding:0 20px}
+  .top{display:flex;align-items:center;gap:16px;padding:16px 0;flex-wrap:wrap}
+  .top h1{font-size:20px;margin:0;font-weight:650;flex:1;display:flex;align-items:center;gap:10px}
+  .logo{width:30px;height:30px;border-radius:50%;background:conic-gradient(#2f6fe4,#7a4be0,#e04b8a,#e0912b,#2e9e6a,#2f6fe4);position:relative}
+  .logo:after{content:"";position:absolute;inset:9px;background:#fff;border-radius:50%}
+  .stats{display:flex;gap:8px;flex-wrap:wrap}
+  .stat{background:var(--bg);border-radius:10px;padding:6px 12px;font-size:13px;color:var(--muted)}
+  .stat b{color:var(--ink);font-size:15px;margin-right:3px}
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:12px}
+  .tab{white-space:nowrap;border-radius:999px;padding:7px 16px;background:#fff}
+  .tab small{color:var(--muted);margin-left:6px}
+  .tab.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .tab.active small{color:#b9c0cf}
+  .tab.add{border-style:dashed;color:var(--muted)}
+
+  main{padding:22px 0 60px}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+  .bar h2{margin:0;font-size:22px;margin-right:auto}
+  .bar input{width:220px}
+  .empty{text-align:center;color:var(--muted);padding:60px 20px;background:#fff;border:1px dashed var(--line);border-radius:var(--radius)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:12px}
+  .card.low{border-color:#f1cf9f;background:#fffcf6}
+  .card.out{opacity:.6}
+  .chead{display:flex;align-items:center;gap:10px}
+  .sw{width:28px;height:28px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.12);box-shadow:inset 0 0 0 4px rgba(255,255,255,.35)}
+  .cname{font-weight:600;line-height:1.2}
+  .csub{font-size:12.5px;color:var(--muted)}
+  .chead .grow{flex:1;min-width:0}
+  .badge{font-size:11px;padding:2px 7px;border-radius:999px;background:#fdf0dc;color:#a7650c;font-weight:600}
+  .badge.out{background:#fde4e4;color:var(--danger)}
+  .rolls{display:flex;flex-wrap:wrap;gap:6px}
+  .roll{width:44px;cursor:pointer;text-align:center;font-size:10.5px;color:var(--muted)}
+  .roll .tube{height:46px;border-radius:8px;background:#eef0f4;position:relative;overflow:hidden;border:1px solid var(--line)}
+  .roll .fill{position:absolute;left:0;right:0;bottom:0;border-radius:0 0 7px 7px}
+  .roll:hover .tube{outline:2px solid var(--accent)}
+  .cactions{display:flex;gap:6px}
+  .cactions button{white-space:nowrap;padding:8px 10px}
+  .cactions .primary{flex:1}
+
+  .history{margin-top:34px}
+  .history h3{font-size:16px;margin:0 0 10px}
+  .hlist{background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .hrow{display:flex;gap:12px;padding:10px 14px;border-top:1px solid var(--line);font-size:14px;align-items:center}
+  .hrow:first-child{border-top:none}
+  .hrow .when{color:var(--muted);font-size:12.5px;width:120px;flex:none}
+  .hrow .what{flex:1}
+  .hrow .g{font-weight:600}
+  .hrow .g.neg{color:var(--danger)} .hrow .g.pos{color:var(--ok)}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(20,25,35,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;border-radius:18px;padding:22px;width:100%;max-width:430px;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+  .modal h3{margin:0 0 4px;font-size:19px}
+  .modal .sub{color:var(--muted);font-size:13.5px;margin-bottom:6px}
+  .mfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+  .seg{display:flex;background:var(--bg);border-radius:10px;padding:3px;gap:3px;margin-top:12px}
+  .seg button{flex:1;border:none;background:transparent;padding:7px}
+  .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .rpick{display:flex;flex-wrap:wrap;gap:6px}
+  .rpick button{padding:6px 10px;font-size:13px}
+  .rpick button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .quick{display:flex;gap:6px;margin-top:8px}
+  .quick button{flex:1;padding:6px;font-size:13px}
+  .row2{display:flex;gap:10px} .row2>div{flex:1}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .colorrow{display:flex;gap:8px;align-items:center}
+  .colorrow input[type=color]{width:46px;height:40px;padding:3px;flex:none}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;transition:.25s;z-index:30;font-size:14px}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .menu{position:relative}
+  .menu-list{position:absolute;right:0;top:110%;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:6px;display:none;min-width:190px;z-index:10}
+  .menu-list.show{display:block}
+  .menu-list button{display:block;width:100%;text-align:left;border:none;padding:8px 10px}
+  .menu-list button:hover{background:var(--bg)}
+  @media (max-width:600px){
+    body{font-size:14px}
+    .wrap{padding:0 12px}
+    header{padding-top:env(safe-area-inset-top)}
+    .top{padding:10px 0;gap:8px}
+    .top h1{font-size:17px;flex:1 1 auto}
+    .logo{width:24px;height:24px} .logo:after{inset:7px}
+    .stats{order:3;width:100%;gap:6px}
+    .stat{padding:4px 9px;font-size:12px} .stat b{font-size:13px}
+    .tabs{padding-bottom:10px}
+    .tab{padding:6px 12px}
+    main{padding:14px 0 40px}
+    .bar{gap:8px}
+    .bar h2{font-size:19px;width:100%}
+    .bar input{flex:1;width:auto}
+    .grid{grid-template-columns:1fr 1fr;gap:10px}
+    .card{padding:11px;gap:10px}
+    .sw{width:22px;height:22px}
+    .cname{font-size:14px}
+    .roll{width:34px;font-size:9.5px}
+    .roll .tube{height:38px}
+    .cactions{flex-wrap:wrap}
+    .cactions .primary{flex-basis:100%}
+    .cactions button:not(.primary){flex:1}
+    .hrow .when{width:84px}
+    .modal-bg{align-items:flex-end;padding:0}
+    .modal{border-radius:18px 18px 0 0;max-width:none;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+    input,select{font-size:16px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1><span class="logo"></span>Estoque de Filamentos</h1>
+      <div class="stats" id="stats"></div>
+      <div class="menu">
+        <button class="ghost" onclick="toggleMenu(event,'appMenu')">⋯ Backup</button>
+        <div class="menu-list" id="appMenu">
+          <button onclick="exportData()">⬇ Exportar backup (.json)</button>
+          <button onclick="document.getElementById('importFile').click()">⬆ Importar backup</button>
+          <button class="danger" onclick="clearHistory()">Limpar histórico</button>
+        </div>
+      </div>
+      <input type="file" id="importFile" accept=".json" hidden onchange="importData(this)">
+    </div>
+    <div class="tabs" id="tabs"></div>
+  </div>
+</header>
+
+<main class="wrap" id="main"></main>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY = 'estoque-filamentos-v1';
+const ROLL = 1000; // gramas por rolo
+const LOW = 300;   // abaixo disso (total) mostra alerta "Acabando"
+
+const uid = () => Math.random().toString(36).slice(2,10);
+
+// ---------- Cor automática pelo nome ----------
+const COLOR_WORDS = [
+  ['arco','conic'],['marmore','#d9d6cf'],['carrara','#d9d6cf'],
+  ['barbie','#e0218a'],['ouro rose','#d8a08f'],['rose','#e8a0a8'],['ametista','#b05fa8'],
+  ['celeste','#7ec8ef'],['azul escuro','#1f3a7a'],['azul','#2f6fe4'],
+  ['vermelho transparente','#e05a5a'],['verde transparente','#5cc98a'],
+  ['verde oliva','#6b7b3a'],['verde','#2e9e6a'],['amarelo escuro','#d9a400'],['amarelo','#f5d000'],
+  ['laranja escuro','#d9600f'],['laranja','#f28c28'],['vermelho','#d63a3a'],['rosa','#f28bb5'],
+  ['roxo','#7a4be0'],['marrom','#7a4a2a'],['nude','#e3bfa3'],['cobre','#b8673e'],['bronze','#a7743a'],
+  ['dourado','#d4a72c'],['ouro','#d4a72c'],['prata','#b8bcc4'],['cinza','#8a8f99'],
+  ['branco quente','#f6efe0'],['branco','#f7f7f7'],['preto','#222222'],['transparente','#e9f2f7'],
+];
+function guessColor(name){
+  const n = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const parts = n.split('/').map(s=>s.trim());
+  const one = p => { for(const [w,c] of COLOR_WORDS) if(p.includes(w)) return c; return '#9aa3b2'; };
+  if(parts.length>1) return parts.map(one).join('|');
+  return one(n);
+}
+function swatchCss(hex){
+  if(!hex) return '#9aa3b2';
+  if(hex==='conic') return 'conic-gradient(#e33,#f90,#ee0,#3c3,#39f,#93f,#e33)';
+  if(hex.includes('|')){ const [a,b]=hex.split('|'); return `linear-gradient(135deg,${a} 50%,${b} 50%)`; }
+  return hex;
+}
+
+// ---------- Dados iniciais (da sua planilha) ----------
+function seed(){
+  const mk = (name, list) => ({ id:uid(), name, colors: list.map(([c,q])=>({id:uid(),name:c,hex:guessColor(c),rolls:Array(q).fill(ROLL)})) });
+  return {
+    profiles:[
+      mk('PLA',[['Preto Fosco',1],['Azul',1],['Vermelho',3],['Amarelo',1],['Branco Matte',4],['Azul Celeste',1],['Verde Oliva',2],['Dourado',1],['Mármore Carrara',1],['Cobre',2],['Roxo',1],['Laranja',1],['Cinza Matte',1],['Azul Escuro',1],['Barbie Pink',1],['Ouro Rose',1],['Arco-íris',1],['Rosa Ametista',1],['Nude',1],['Marrom',1],
+        ['Azul/Rosa',1],['Amarelo/Preto',1],['Azul/Verde',2],['Azul/Ouro',1],['Preto/Vermelho',1]]),
+      mk('PETG',[['Branco Quente',6],['Preto',5],['Preto Fosco',2],['Preto Brilhoso',1],['Cinza',2],['Branco Fosco',2],['Prata',2],['Rosa',2],['Bronze',1],['Vermelho',2],['Vermelho Transparente',1],['Laranja',1],['Laranja Escuro',1],['Verde',2],['Verde Transparente',1],['Marrom',1],['Amarelo',1],['Azul',1],['Transparente',1]]),
+      mk('TPU',[['Amarelo',2],['Amarelo Escuro',1],['Preto',1],['Azul',1],['Verde',1],['Vermelho',2],['Transparente',1],['Rosa',3],['Roxo',1],['Branco',1]]),
+      mk('ABS',[]),
+    ],
+    history:[]
+  };
+}
+
+// ---------- Estado ----------
+let state, storageOk = true;
+try { state = JSON.parse(localStorage.getItem(KEY)); } catch(e){ state=null; storageOk=false; }
+if(!state || !state.profiles){ state = seed(); }
+let current = state.profiles[0]?.id || null;
+let search = '';
+let useCtx = null;
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch(e){ if(storageOk){ storageOk=false; setTimeout(()=>toast('Atenção: o navegador não está salvando. Use Backup → Exportar.'),300); } }
+}
+save();
+
+const P = () => state.profiles.find(p=>p.id===current);
+const sum = a => a.reduce((x,y)=>x+y,0);
+const kg = g => (g/1000).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' kg';
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- Render ----------
+function render(){
+  const all = state.profiles.flatMap(p=>p.colors);
+  const totalG = sum(all.map(c=>sum(c.rolls)));
+  const totalR = sum(all.map(c=>c.rolls.length));
+  document.getElementById('stats').innerHTML =
+    `<span class="stat"><b>${kg(totalG)}</b>no total</span><span class="stat"><b>${totalR}</b>rolos</span><span class="stat"><b>${all.length}</b>cores</span>`;
+
+  document.getElementById('tabs').innerHTML = state.profiles.map(p=>{
+    const g = sum(p.colors.map(c=>sum(c.rolls)));
+    return `<button class="tab ${p.id===current?'active':''}" onclick="selectProfile('${p.id}')">${esc(p.name)}<small>${kg(g)}</small></button>`;
+  }).join('') + `<button class="tab add" onclick="openProfileModal()">+ Novo perfil</button>`;
+
+  const main = document.getElementById('main');
+  const p = P();
+  if(!p){ main.innerHTML = `<div class="empty">Crie seu primeiro perfil de filamento (ex.: PLA, PETG, TPU).<br><br><button class="primary" onclick="openProfileModal()">+ Novo perfil</button></div>`; return; }
+
+  const q = search.toLowerCase();
+  const colors = p.colors.filter(c=>c.name.toLowerCase().includes(q));
+  const pg = sum(p.colors.map(c=>sum(c.rolls)));
+
+  let html = `<div class="bar">
+      <h2>${esc(p.name)} <span style="font-size:14px;color:var(--muted);font-weight:400">· ${p.colors.length} cores · ${sum(p.colors.map(c=>c.rolls.length))} rolos · ${kg(pg)}</span></h2>
+      <input placeholder="Buscar cor…" value="${esc(search)}" oninput="search=this.value;renderGridOnly()">
+      <button class="primary" onclick="openColorModal()">+ Adicionar cor</button>
+      <div class="menu">
+        <button class="ghost" onclick="toggleMenu(event,'profMenu')">⋯</button>
+        <div class="menu-list" id="profMenu">
+          <button onclick="openProfileModal('${p.id}')">Renomear perfil</button>
+          <button class="danger" onclick="deleteProfile('${p.id}')">Excluir perfil</button>
+        </div>
+      </div>
+    </div><div id="grid"></div>`;
+
+  const hist = state.history.slice(0,40);
+  html += `<div class="history"><h3>Histórico recente</h3>` + (hist.length ? `<div class="hlist">` + hist.map(h=>{
+      const d = new Date(h.t);
+      const when = d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+      const cls = h.g<0?'neg':'pos';
+      const g = (h.g>0?'+':'')+h.g.toLocaleString('pt-BR')+' g';
+      return `<div class="hrow"><span class="when">${when}</span><span class="what">${esc(h.profile)} · ${esc(h.color)}${h.note?` <span style="color:var(--muted)">— ${esc(h.note)}</span>`:''}</span><span class="g ${cls}">${g}</span></div>`;
+    }).join('') + `</div>` : `<div class="empty" style="padding:24px">Nenhum uso registrado ainda.</div>`) + `</div>`;
+
+  main.innerHTML = html;
+  renderGridOnly();
+}
+
+function renderGridOnly(){
+  const p = P(); if(!p) return;
+  const q = search.toLowerCase();
+  const colors = p.colors.filter(c=>c.name.toLowerCase().includes(q));
+  const grid = document.getElementById('grid');
+  if(!p.colors.length){ grid.innerHTML = `<div class="empty">Nenhuma cor em <b>${esc(p.name)}</b> ainda.<br><br><button class="primary" onclick="openColorModal()">+ Adicionar cor</button></div>`; return; }
+  if(!colors.length){ grid.innerHTML = `<div class="empty">Nenhuma cor encontrada.</div>`; return; }
+  grid.className='grid';
+  grid.innerHTML = colors.map(c=>{
+    const g = sum(c.rolls);
+    const status = g===0 ? 'out' : g<LOW ? 'low' : '';
+    const badge = g===0 ? `<span class="badge out">Sem estoque</span>` : g<LOW ? `<span class="badge">Acabando</span>` : '';
+    const fillColor = swatchCss(c.hex);
+    const rolls = c.rolls.map((r,i)=>`<div class="roll" title="Rolo ${i+1}: ${r} g" onclick="openUseModal('${c.id}',${i})">
+        <div class="tube"><div class="fill" style="height:${Math.max(0,Math.min(100,r/ROLL*100))}%;background:${fillColor}"></div></div>${r>=1000?'1 kg':r+' g'}</div>`).join('');
+    return `<div class="card ${status}">
+      <div class="chead"><span class="sw" style="background:${fillColor}"></span>
+        <div class="grow"><div class="cname">${esc(c.name)}</div><div class="csub">${c.rolls.length} rolo${c.rolls.length===1?'':'s'} · ${kg(g)}</div></div>${badge}</div>
+      ${c.rolls.length?`<div class="rolls">${rolls}</div>`:''}
+      <div class="cactions">
+        <button class="primary" onclick="openUseModal('${c.id}')" ${c.rolls.length?'':'disabled style="opacity:.5"'}>Registrar uso</button>
+        <button onclick="addRoll('${c.id}')" title="Adicionar 1 rolo novo (1 kg)">+1 rolo</button>
+        <button class="ghost" onclick="openColorModal('${c.id}')" title="Editar">✎</button>
+      </div></div>`;
+  }).join('');
+}
+
+function selectProfile(id){ current=id; search=''; render(); }
+
+// ---------- Ações ----------
+function findColor(id){ for(const p of state.profiles){ const c=p.colors.find(c=>c.id===id); if(c) return [p,c]; } return []; }
+function log(p,c,g,note){ state.history.unshift({t:Date.now(),profile:p.name,color:c.name,g,note}); state.history=state.history.slice(0,500); }
+
+function addRoll(cid){
+  const [p,c]=findColor(cid); c.rolls.push(ROLL); log(p,c,ROLL,'rolo novo'); save(); render(); toast(`+1 rolo de ${c.name}`);
+}
+
+// Modal: registrar uso / ajustar peso
+function openUseModal(cid, idx){
+  const [p,c]=findColor(cid);
+  if(idx===undefined){ // padrão: rolo aberto (o de menor peso)
+    idx = c.rolls.reduce((best,r,i)=> r<c.rolls[best]?i:best, 0);
+  }
+  useCtx={cid,idx,mode:'use'};
+  drawUse();
+  showModal();
+  setTimeout(()=>document.getElementById('useG')?.focus(),50);
+}
+function drawUse(){
+  const [p,c]=findColor(useCtx.cid);
+  const r = c.rolls[useCtx.idx];
+  const isUse = useCtx.mode==='use';
+  document.getElementById('modal').innerHTML = `
+    <h3><span class="sw" style="display:inline-block;width:18px;height:18px;vertical-align:-3px;margin-right:6px;background:${swatchCss(c.hex)}"></span>${esc(c.name)}</h3>
+    <div class="sub">${esc(p.name)} · ${c.rolls.length} rolo(s) · ${kg(sum(c.rolls))}</div>
+    <label>Rolo</label>
+    <div class="rpick">${c.rolls.map((g,i)=>`<button class="${i===useCtx.idx?'on':''}" onclick="useCtx.idx=${i};drawUse()">Rolo ${i+1} · ${g} g</button>`).join('')}</div>
+    <div class="seg">
+      <button class="${isUse?'on':''}" onclick="useCtx.mode='use';drawUse()">Usei (g)</button>
+      <button class="${!isUse?'on':''}" onclick="useCtx.mode='set';drawUse()">Pesei o rolo (g)</button>
+    </div>
+    <label>${isUse?'Quantos gramas foram usados?':'Quanto de filamento sobrou no rolo? (g)'}</label>
+    <input id="useG" type="number" min="0" step="1" inputmode="numeric" placeholder="${isUse?'ex.: 85':'ex.: 640'}" onkeydown="if(event.key==='Enter')confirmUse()">
+    ${isUse?`<div class="quick">${[10,25,50,100,250].map(v=>`<button onclick="document.getElementById('useG').value=${v}">${v} g</button>`).join('')}</div>
+    <div class="hint">Restam ${r} g neste rolo. Se usar mais que isso, o resto é descontado do próximo rolo. Rolos zerados são retirados do estoque.</div>`
+    :`<div class="hint">Use isto se pesou o rolo (sem o carretel) e quer corrigir o valor.</div>`}
+    <label>Observação (opcional)</label>
+    <input id="useNote" placeholder="ex.: suporte de celular">
+    <div class="mfoot">
+      <button onclick="closeModal()">Cancelar</button>
+      <button class="primary" onclick="confirmUse()">Salvar</button>
+    </div>`;
+}
+function confirmUse(){
+  const [p,c]=findColor(useCtx.cid);
+  const v = Math.round(parseFloat(document.getElementById('useG').value));
+  const note = document.getElementById('useNote').value.trim();
+  if(isNaN(v)||v<0){ toast('Digite um valor válido'); return; }
+  if(useCtx.mode==='set'){
+    const old = c.rolls[useCtx.idx];
+    c.rolls[useCtx.idx] = Math.min(v, ROLL*5);
+    log(p,c,c.rolls[useCtx.idx]-old, note||'ajuste de peso');
+  } else {
+    if(v===0){ toast('Digite quantos gramas usou'); return; }
+    let rest=v, i=useCtx.idx;
+    const total = sum(c.rolls);
+    if(v>total){ toast(`Só há ${total} g dessa cor`); return; }
+    while(rest>0){
+      const take = Math.min(rest, c.rolls[i]); c.rolls[i]-=take; rest-=take;
+      if(rest>0){ // próximo rolo (o mais vazio entre os restantes)
+        let next=-1; c.rolls.forEach((g,j)=>{ if(j!==i && g>0 && (next<0||g<c.rolls[next])) next=j; }); i=next;
+      }
+    }
+    log(p,c,-v,note);
+  }
+  const removed = c.rolls.filter(g=>g<=0).length;
+  c.rolls = c.rolls.filter(g=>g>0);
+  save(); closeModal(); render();
+  toast(removed ? `Salvo. ${removed} rolo(s) acabaram e saíram do estoque.` : 'Salvo!');
+}
+
+// Modal: cor (nova / editar)
+function openColorModal(cid){
+  const [, c] = cid ? findColor(cid) : [];
+  const hex = c ? (c.hex.startsWith('#')?c.hex:'#9aa3b2') : '#9aa3b2';
+  document.getElementById('modal').innerHTML = `
+    <h3>${c?'Editar cor':'Adicionar cor em '+esc(P().name)}</h3>
+    <label>Nome da cor</label>
+    <input id="cName" value="${c?esc(c.name):''}" placeholder="ex.: Preto Fosco" oninput="if(!window._picked){const g=guessColor(this.value);if(g.startsWith('#'))document.getElementById('cHex').value=g}">
+    <label>Cor de exibição</label>
+    <div class="colorrow"><input type="color" id="cHex" value="${hex}" oninput="window._picked=true"><span class="hint" style="margin:0">Detectada pelo nome; pode trocar.</span></div>
+    ${c?'':`<div class="row2">
+      <div><label>Quantidade de rolos</label><input id="cQty" type="number" min="0" value="1"></div>
+      <div><label>Peso de cada rolo (g)</label><input id="cG" type="number" min="1" value="1000"></div>
+    </div>`}
+    <div class="mfoot">
+      ${c?`<button class="danger" style="margin-right:auto" onclick="deleteColor('${c.id}')">Excluir</button>`:''}
+      <button onclick="closeModal()">Cancelar</button>
+      <button class="primary" onclick="saveColor(${c?`'${c.id}'`:''})">Salvar</button>
+    </div>`;
+  window._picked = !!c;
+  showModal(); setTimeout(()=>document.getElementById('cName').focus(),50);
+}
+function saveColor(cid){
+  const name = document.getElementById('cName').value.trim();
+  if(!name){ toast('Dê um nome para a cor'); return; }
+  let hex = document.getElementById('cHex').value;
+  if(!window._picked){ hex = guessColor(name); }
+  if(cid){
+    const [,c]=findColor(cid);
+    c.name=name; if(window._picked || c.hex!==hex) c.hex = window._picked? hex : c.hex;
+  } else {
+    const qty = Math.max(0, parseInt(document.getElementById('cQty').value)||0);
+    const g = Math.max(1, parseInt(document.getElementById('cG').value)||ROLL);
+    const p = P();
+    const existing = p.colors.find(c=>c.name.toLowerCase()===name.toLowerCase());
+    if(existing){ for(let i=0;i<qty;i++) existing.rolls.push(g); if(qty) log(p,existing,qty*g,`+${qty} rolo(s)`); }
+    else { const c={id:uid(),name,hex,rolls:Array(qty).fill(g)}; p.colors.push(c); if(qty) log(p,c,qty*g,`+${qty} rolo(s)`); }
+  }
+  save(); closeModal(); render(); toast('Salvo!');
+}
+function deleteColor(cid){
+  const [p,c]=findColor(cid);
+  if(!confirm(`Excluir a cor "${c.name}" e seus ${c.rolls.length} rolo(s)?`)) return;
+  p.colors = p.colors.filter(x=>x.id!==cid); save(); closeModal(); render();
+}
+
+// Modal: perfil
+function openProfileModal(pid){
+  const p = pid ? state.profiles.find(x=>x.id===pid) : null;
+  document.getElementById('modal').innerHTML = `
+    <h3>${p?'Renomear perfil':'Novo perfil de filamento'}</h3>
+    <div class="sub">Ex.: PLA, PETG, TPU, ABS, PLA Silk, PLA+…</div>
+    <label>Nome</label>
+    <input id="pName" value="${p?esc(p.name):''}" onkeydown="if(event.key==='Enter')saveProfile(${p?`'${p.id}'`:''})">
+    <div class="mfoot"><button onclick="closeModal()">Cancelar</button><button class="primary" onclick="saveProfile(${p?`'${p.id}'`:''})">Salvar</button></div>`;
+  showModal(); setTimeout(()=>document.getElementById('pName').focus(),50);
+}
+function saveProfile(pid){
+  const name=document.getElementById('pName').value.trim(); if(!name){toast('Dê um nome ao perfil');return;}
+  if(pid){ state.profiles.find(x=>x.id===pid).name=name; }
+  else { const p={id:uid(),name,colors:[]}; state.profiles.push(p); current=p.id; }
+  save(); closeModal(); render();
+}
+function deleteProfile(pid){
+  const p=state.profiles.find(x=>x.id===pid);
+  if(!confirm(`Excluir o perfil "${p.name}" com todas as ${p.colors.length} cores?`)) return;
+  state.profiles=state.profiles.filter(x=>x.id!==pid); current=state.profiles[0]?.id||null; save(); render();
+}
+
+// ---------- Backup ----------
+function exportData(){
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`estoque-filamentos-${new Date().toISOString().slice(0,10)}.json`; a.click();
+}
+function importData(input){
+  const f=input.files[0]; if(!f) return;
+  f.text().then(t=>{ const d=JSON.parse(t); if(!d.profiles) throw 0;
+    if(!confirm('Substituir o estoque atual pelo backup?')) return;
+    state=d; state.history=state.history||[]; current=state.profiles[0]?.id; save(); render(); toast('Backup importado');
+  }).catch(()=>toast('Arquivo inválido')); input.value='';
+}
+function clearHistory(){ if(confirm('Apagar todo o histórico de uso?')){ state.history=[]; save(); render(); } }
+
+// ---------- UI helpers ----------
+function showModal(){ document.getElementById('modalBg').classList.add('show'); }
+function closeModal(){ document.getElementById('modalBg').classList.remove('show'); }
+function toggleMenu(e,id){ e.stopPropagation(); const m=document.getElementById(id); const on=!m.classList.contains('show'); document.querySelectorAll('.menu-list').forEach(x=>x.classList.remove('show')); if(on) m.classList.add('show'); }
+document.addEventListener('click',()=>document.querySelectorAll('.menu-list').forEach(x=>x.classList.remove('show')));
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+let tt; function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2200); }
+
+render();
+
+// App instalável / offline (só funciona quando aberto por um endereço http/https)
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+// Pede ao navegador para não apagar os dados salvos
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+</script>
+</body>
+</html>
