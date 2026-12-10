@@ -80,8 +80,16 @@
   .hrow:first-child{border-top:none}
   .hrow .when{color:var(--muted);font-size:12.5px;width:120px;flex:none}
   .hrow .what{flex:1}
-  .hrow .g{font-weight:600}
+  .hrow .g{font-weight:600;white-space:nowrap}
   .hrow .g.neg{color:var(--danger)} .hrow .g.pos{color:var(--ok)}
+  .hrow.rev .txt,.hrow.rev .g{text-decoration:line-through;opacity:.45}
+  .htag{font-size:11px;background:var(--bg);color:var(--muted);border-radius:999px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+  .hacts{display:flex;gap:2px;width:62px;justify-content:flex-end;flex:none}
+  .hbtn{border:none;background:transparent;color:var(--muted);padding:4px 8px;font-size:15px}
+  .hbtn:hover{background:var(--bg);color:var(--ink)}
+  .toast{display:flex;align-items:center;gap:12px}
+  .toast-btn{background:transparent;color:#8fb6ff;border:none;padding:2px 4px;font-weight:600}
+  .toast-btn:hover{color:#fff}
 
   .modal-bg{position:fixed;inset:0;background:rgba(20,25,35,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
   .modal-bg.show{display:flex}
@@ -132,7 +140,10 @@
     .cactions{flex-wrap:wrap}
     .cactions .primary{flex-basis:100%}
     .cactions button:not(.primary){flex:1}
-    .hrow .when{width:84px}
+    .hrow{flex-wrap:wrap;gap:2px 10px;padding:9px 10px 9px 14px}
+    .hrow .when{width:100%;font-size:11.5px}
+    .hrow .what{min-width:0}
+    .toast{width:max-content;max-width:calc(100% - 24px)}
     .modal-bg{align-items:flex-end;padding:0}
     .modal{border-radius:18px 18px 0 0;max-width:none;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
     input,select{font-size:16px}
@@ -272,7 +283,12 @@ function render(){
       const when = d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
       const cls = h.g<0?'neg':'pos';
       const g = (h.g>0?'+':'')+h.g.toLocaleString('pt-BR')+' g';
-      return `<div class="hrow"><span class="when">${when}</span><span class="what">${esc(h.profile)} · ${esc(h.color)}${h.note?` <span style="color:var(--muted)">— ${esc(h.note)}</span>`:''}</span><span class="g ${cls}">${g}</span></div>`;
+      if(!h.id) h.id = uid(); // entradas antigas
+      const tag = h.reverted ? `<span class="htag">desfeito</span>` : h.edited ? `<span class="htag">editado</span>` : '';
+      const acts = h.reverted ? '' :
+        (entryType(h)==='use' ? `<button class="hbtn" title="Editar" onclick="openEditEntry('${h.id}')">✎</button>` : '') +
+        `<button class="hbtn" title="Desfazer" onclick="revertEntry('${h.id}')">↶</button>`;
+      return `<div class="hrow ${h.reverted?'rev':''}"><span class="when">${when}</span><span class="what"><span class="txt">${esc(h.profile)} · ${esc(h.color)}${h.note?` <span style="color:var(--muted)">— ${esc(h.note)}</span>`:''}</span>${tag}</span><span class="g ${cls}">${g}</span><span class="hacts">${acts}</span></div>`;
     }).join('') + `</div>` : `<div class="empty" style="padding:24px">Nenhum uso registrado ainda.</div>`) + `</div>`;
 
   main.innerHTML = html;
@@ -310,10 +326,15 @@ function selectProfile(id){ current=id; search=''; render(); }
 
 // ---------- Ações ----------
 function findColor(id){ for(const p of state.profiles){ const c=p.colors.find(c=>c.id===id); if(c) return [p,c]; } return []; }
-function log(p,c,g,note){ state.history.unshift({t:Date.now(),profile:p.name,color:c.name,g,note}); state.history=state.history.slice(0,500); }
+function log(p,c,g,note,type,before){
+  const h={id:uid(),t:Date.now(),pid:p.id,cid:c.id,profile:p.name,color:c.name,g,note,type,before,after:c.rolls.slice()};
+  state.history.unshift(h); state.history=state.history.slice(0,500); return h;
+}
 
 function addRoll(cid){
-  const [p,c]=findColor(cid); c.rolls.push(ROLL); log(p,c,ROLL,'rolo novo'); save(); render(); toast(`+1 rolo de ${c.name}`);
+  const [p,c]=findColor(cid); const before=c.rolls.slice(); c.rolls.push(ROLL);
+  const h=log(p,c,ROLL,'rolo novo','add',before); save(); render();
+  toast(`+1 rolo de ${c.name}`, 'Desfazer', ()=>revertEntry(h.id, true));
 }
 
 // Modal: registrar uso / ajustar peso
@@ -357,27 +378,111 @@ function confirmUse(){
   const v = Math.round(parseFloat(document.getElementById('useG').value));
   const note = document.getElementById('useNote').value.trim();
   if(isNaN(v)||v<0){ toast('Digite um valor válido'); return; }
+  const before = c.rolls.slice();
+  let entry;
   if(useCtx.mode==='set'){
     const old = c.rolls[useCtx.idx];
     c.rolls[useCtx.idx] = Math.min(v, ROLL*5);
-    log(p,c,c.rolls[useCtx.idx]-old, note||'ajuste de peso');
+    const diff = c.rolls[useCtx.idx]-old;
+    c.rolls = c.rolls.filter(g=>g>0);
+    if(diff===0){ closeModal(); return; }
+    entry = log(p,c,diff, note||'ajuste de peso','adjust',before);
   } else {
     if(v===0){ toast('Digite quantos gramas usou'); return; }
-    let rest=v, i=useCtx.idx;
     const total = sum(c.rolls);
     if(v>total){ toast(`Só há ${total} g dessa cor`); return; }
-    while(rest>0){
-      const take = Math.min(rest, c.rolls[i]); c.rolls[i]-=take; rest-=take;
-      if(rest>0){ // próximo rolo (o mais vazio entre os restantes)
-        let next=-1; c.rolls.forEach((g,j)=>{ if(j!==i && g>0 && (next<0||g<c.rolls[next])) next=j; }); i=next;
-      }
-    }
-    log(p,c,-v,note);
+    deduct(c, v, useCtx.idx, false);
+    entry = log(p,c,-v,note,'use',before);
   }
-  const removed = c.rolls.filter(g=>g<=0).length;
-  c.rolls = c.rolls.filter(g=>g>0);
+  const removed = Math.max(0, before.length - c.rolls.length);
   save(); closeModal(); render();
-  toast(removed ? `Salvo. ${removed} rolo(s) acabaram e saíram do estoque.` : 'Salvo!');
+  toast(removed ? `Salvo. ${removed} rolo(s) acabaram.` : `Salvo: ${entry.g>0?'+':''}${entry.g} g em ${c.name}`, 'Desfazer', ()=>revertEntry(entry.id, true));
+}
+
+// ---------- Estoque: tirar / devolver gramas ----------
+// escolhe um rolo com filamento: o mais vazio (uso normal) ou o mais cheio (ao desfazer uma entrada de rolo)
+function pickRoll(c, fullest){
+  let n=-1; c.rolls.forEach((g,j)=>{ if(g>0 && (n<0 || (fullest ? g>c.rolls[n] : g<c.rolls[n]))) n=j; }); return n;
+}
+function deduct(c, v, i, fullest){
+  let rest=v;
+  if(i===undefined || !(c.rolls[i]>0)) i = pickRoll(c, fullest);
+  while(rest>0 && i>=0){
+    const take=Math.min(rest,c.rolls[i]); c.rolls[i]-=take; rest-=take;
+    if(rest>0) i = pickRoll(c, fullest);
+  }
+  c.rolls = c.rolls.filter(g=>g>0);
+  return v-rest; // quanto conseguiu tirar
+}
+function addBack(c, v){
+  let rest=v;
+  while(rest>0){
+    let n=-1; c.rolls.forEach((g,j)=>{ if(g<ROLL && (n<0||g<c.rolls[n])) n=j; });
+    if(n>=0){ const add=Math.min(rest, ROLL-c.rolls[n]); c.rolls[n]+=add; rest-=add; }
+    else { const add=Math.min(rest, ROLL); c.rolls.push(add); rest-=add; }
+  }
+}
+const sameRolls = (a,b) => Array.isArray(a) && Array.isArray(b) && a.length===b.length && a.every((x,i)=>x===b[i]);
+
+// ---------- Histórico: desfazer / editar ----------
+function entryType(h){
+  if(h.type) return h.type;
+  if(h.note==='ajuste de peso') return 'adjust';
+  return h.g<0 ? 'use' : 'add';
+}
+function colorOf(h){
+  if(h.cid){ const r=findColor(h.cid); if(r.length) return r; }
+  const p=state.profiles.find(p=>p.name===h.profile); const c=p?.colors.find(c=>c.name===h.color);
+  return c ? [p,c] : [];
+}
+function revertEntry(id, fromToast){
+  const h=state.history.find(x=>x.id===id); if(!h || h.reverted) return;
+  const [p,c]=colorOf(h);
+  if(!c){ toast('Essa cor não existe mais no estoque'); return; }
+  const label = entryType(h)==='use' ? `o uso de ${-h.g} g` : entryType(h)==='add' ? `a entrada de ${h.g} g` : `o ajuste de ${h.g>0?'+':''}${h.g} g`;
+  if(!fromToast && !confirm(`Desfazer ${label} em ${c.name} (${p.name})?`)) return;
+  if(h.after && h.before && sameRolls(c.rolls, h.after)){
+    c.rolls = h.before.slice();           // nada mudou depois: volta exatamente como estava
+  } else if(h.g<0){
+    addBack(c, -h.g);                      // devolve os gramas
+  } else {
+    const got = deduct(c, h.g, undefined, true);
+    if(got<h.g) setTimeout(()=>toast(`Só havia ${got} g para retirar`),2300);
+  }
+  h.reverted = true; h.revertedAt = Date.now();
+  save(); render(); toast(`Desfeito: ${label}`);
+}
+function openEditEntry(id){
+  const h=state.history.find(x=>x.id===id); if(!h) return;
+  const [p,c]=colorOf(h);
+  if(!c){ toast('Essa cor não existe mais no estoque'); return; }
+  document.getElementById('modal').innerHTML = `
+    <h3>Editar uso</h3>
+    <div class="sub">${esc(p.name)} · ${esc(c.name)} · ${new Date(h.t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div>
+    <label>Gramas usados</label>
+    <input id="edG" type="number" min="1" step="1" inputmode="numeric" value="${-h.g}" onkeydown="if(event.key==='Enter')saveEditEntry('${h.id}')">
+    <div class="hint">O estoque é corrigido pela diferença. Hoje ${esc(c.name)} tem ${sum(c.rolls)} g.</div>
+    <label>Observação</label>
+    <input id="edNote" value="${esc(h.note||'')}">
+    <div class="mfoot">
+      <button class="danger" style="margin-right:auto" onclick="closeModal();revertEntry('${h.id}')">Desfazer uso</button>
+      <button onclick="closeModal()">Cancelar</button>
+      <button class="primary" onclick="saveEditEntry('${h.id}')">Salvar</button>
+    </div>`;
+  showModal(); setTimeout(()=>{const i=document.getElementById('edG'); i.focus(); i.select();},50);
+}
+function saveEditEntry(id){
+  const h=state.history.find(x=>x.id===id); const [p,c]=colorOf(h);
+  const v = Math.round(parseFloat(document.getElementById('edG').value));
+  if(isNaN(v)||v<=0){ toast('Digite um valor válido'); return; }
+  const delta = v - (-h.g);                // >0: usou mais do que o registrado
+  if(delta>0 && delta>sum(c.rolls)){ toast(`Só há ${sum(c.rolls)} g dessa cor`); return; }
+  const exact = sameRolls(c.rolls, h.after);
+  if(delta>0) deduct(c, delta, undefined, false);
+  else if(delta<0) addBack(c, -delta);
+  if(exact) h.after = c.rolls.slice();
+  h.g = -v; h.note = document.getElementById('edNote').value.trim(); if(delta) h.edited = true;
+  save(); closeModal(); render(); toast('Uso corrigido');
 }
 
 // Modal: cor (nova / editar)
@@ -415,8 +520,8 @@ function saveColor(cid){
     const g = Math.max(1, parseInt(document.getElementById('cG').value)||ROLL);
     const p = P();
     const existing = p.colors.find(c=>c.name.toLowerCase()===name.toLowerCase());
-    if(existing){ for(let i=0;i<qty;i++) existing.rolls.push(g); if(qty) log(p,existing,qty*g,`+${qty} rolo(s)`); }
-    else { const c={id:uid(),name,hex,rolls:Array(qty).fill(g)}; p.colors.push(c); if(qty) log(p,c,qty*g,`+${qty} rolo(s)`); }
+    if(existing){ const before=existing.rolls.slice(); for(let i=0;i<qty;i++) existing.rolls.push(g); if(qty) log(p,existing,qty*g,`+${qty} rolo(s)`,'add',before); }
+    else { const c={id:uid(),name,hex,rolls:Array(qty).fill(g)}; p.colors.push(c); if(qty) log(p,c,qty*g,`+${qty} rolo(s)`,'add',[]); }
   }
   save(); closeModal(); render(); toast('Salvo!');
 }
@@ -470,7 +575,13 @@ function closeModal(){ document.getElementById('modalBg').classList.remove('show
 function toggleMenu(e,id){ e.stopPropagation(); const m=document.getElementById(id); const on=!m.classList.contains('show'); document.querySelectorAll('.menu-list').forEach(x=>x.classList.remove('show')); if(on) m.classList.add('show'); }
 document.addEventListener('click',()=>document.querySelectorAll('.menu-list').forEach(x=>x.classList.remove('show')));
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
-let tt; function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2200); }
+let tt; function toast(msg, label, fn){
+  const t=document.getElementById('toast'); t.textContent='';
+  const s=document.createElement('span'); s.textContent=msg; t.append(s);
+  if(label){ const b=document.createElement('button'); b.className='toast-btn'; b.textContent=label;
+    b.onclick=()=>{ t.classList.remove('show'); clearTimeout(tt); fn(); }; t.append(b); }
+  t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'), label?6000:2200);
+}
 
 render();
 

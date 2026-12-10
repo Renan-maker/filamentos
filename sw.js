@@ -1,6 +1,6 @@
 // Guarda o app no celular para funcionar sem internet.
 // Ao mudar algum arquivo do app, aumente a versão abaixo.
-const CACHE = 'filamentos-v2';
+const CACHE = 'filamentos-v3';
 const FILES = [
   './',
   './index.html',
